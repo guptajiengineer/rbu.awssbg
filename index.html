@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AWS Student Builder Group — Ramdeobaba University</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400&family=Syne:wght@700;800&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --ink: #0a0a0f;
+    --fog: #f5f4f0;
+    --amber: #ff9900;
+    --amber-dim: rgba(255,153,0,0.08);
+    --glass: rgba(255,255,255,0.035);
+    --glass-border: rgba(255,255,255,0.07);
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    overflow-x: hidden;
+    background: var(--ink);
+    color: var(--fog);
+    font-family: 'Inter', system-ui, sans-serif;
+    font-weight: 300;
+    cursor: none;
+  }
+
+  /* ── CURSOR ── */
+  #cursor {
+    position: fixed; z-index: 9999;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--amber);
+    pointer-events: none;
+    transform: translate(-50%,-50%);
+    mix-blend-mode: screen;
+    transition: transform 0.12s ease, width 0.3s ease, height 0.3s ease, opacity 0.3s ease;
+  }
+  #cursor-ring {
+    position: fixed; z-index: 9998;
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,153,0,0.35);
+    pointer-events: none;
+    transform: translate(-50%,-50%);
+    transition: transform 0.22s cubic-bezier(0.23,1,0.32,1), width 0.3s ease, height 0.3s ease, opacity 0.4s ease;
+  }
+
+  /* ── CANVAS BG ── */
+  #bg-canvas {
+    position: fixed; inset: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* ── NOISE OVERLAY ── */
+  #noise {
+    position: fixed; inset: 0; z-index: 1;
+    pointer-events: none;
+    opacity: 0.028;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 200px 200px;
+  }
+
+  /* ── LAYOUT ── */
+  #stage {
+    position: relative; z-index: 2;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    min-height: 100vh;
+    padding: clamp(32px, 5vw, 64px);
+  }
+
+  /* ── TOP BAR ── */
+  #topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    opacity: 0;
+    transform: translateY(-12px);
+    animation: fadeUp 1.2s cubic-bezier(0.16,1,0.3,1) 0.4s forwards;
+  }
+  #eyebrow {
+    font-size: clamp(9px, 1vw, 11px);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: rgba(245,244,240,0.35);
+    font-weight: 400;
+  }
+  #status-pill {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 10px; letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: rgba(245,244,240,0.28);
+    font-weight: 400;
+  }
+  #status-dot {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: var(--amber);
+    box-shadow: 0 0 8px var(--amber);
+    animation: pulse 2.4s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity:1; transform:scale(1); }
+    50% { opacity:0.5; transform:scale(0.7); }
+  }
+
+  /* ── CENTRE ── */
+  #centre {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 0;
+    padding: 40px 0;
+  }
+
+  /* ── LOTTIE WRAP ── */
+  #lottie-wrap {
+    width: clamp(200px, 38vw, 460px);
+    height: clamp(200px, 38vw, 460px);
+    opacity: 0;
+    transform: scale(0.92);
+    animation: lottieIn 1.8s cubic-bezier(0.16,1,0.3,1) 0.7s forwards;
+    position: relative;
+    margin-bottom: clamp(20px, 4vw, 40px);
+  }
+  #lottie-wrap::before {
+    content: '';
+    position: absolute;
+    inset: 10%;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,153,0,0.12) 0%, transparent 70%);
+    filter: blur(30px);
+    animation: breathe 5s ease-in-out infinite;
+  }
+  @keyframes breathe {
+    0%,100% { transform: scale(1); opacity: 0.7; }
+    50% { transform: scale(1.12); opacity: 1; }
+  }
+  @keyframes lottieIn {
+    to { opacity: 1; transform: scale(1); }
+  }
+  dotlottie-player { width: 100%; height: 100%; }
+
+  /* ── HEADING ── */
+  #heading-group {
+    opacity: 0;
+    transform: translateY(20px);
+    animation: fadeUp 1.4s cubic-bezier(0.16,1,0.3,1) 1s forwards;
+  }
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: clamp(36px, 6.5vw, 92px);
+    line-height: 0.95;
+    letter-spacing: -0.03em;
+    color: var(--fog);
+    text-wrap: balance;
+  }
+  h1 span.aws { color: var(--amber); }
+
+  .divider-line {
+    width: clamp(40px, 6vw, 80px);
+    height: 1px;
+    background: linear-gradient(to right, transparent, rgba(255,153,0,0.5), transparent);
+    margin: clamp(18px, 3vw, 28px) auto;
+  }
+
+  h2 {
+    font-family: 'Inter', sans-serif;
+    font-weight: 200;
+    font-size: clamp(12px, 1.8vw, 18px);
+    letter-spacing: 0.35em;
+    text-transform: uppercase;
+    color: rgba(245,244,240,0.45);
+  }
+
+  /* ── PARA ── */
+  #desc {
+    max-width: 480px;
+    margin-top: clamp(20px, 3vw, 32px);
+    font-size: clamp(13px, 1.3vw, 15px);
+    line-height: 1.85;
+    color: rgba(245,244,240,0.28);
+    font-weight: 300;
+    letter-spacing: 0.01em;
+    opacity: 0;
+    animation: fadeUp 1.4s cubic-bezier(0.16,1,0.3,1) 1.3s forwards;
+    text-wrap: balance;
+  }
+
+  /* ── BOTTOM SECTION (dominant) ── */
+  #bottom {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    opacity: 0;
+    animation: fadeUp 1.2s cubic-bezier(0.16,1,0.3,1) 1.8s forwards;
+    padding: clamp(40px, 7vw, 80px) 0 clamp(36px, 5vw, 56px);
+    position: relative;
+    border-top: 1px solid rgba(245,244,240,0.06);
+    width: 100%;
+  }
+  #bottom::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 50%;
+    transform: translateX(-50%);
+    width: 120px; height: 1px;
+    background: linear-gradient(to right, transparent, var(--amber), transparent);
+    opacity: 0.6;
+  }
+  #uc-label {
+    font-size: clamp(9px, 1vw, 11px);
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--amber);
+    font-weight: 400;
+    opacity: 0.7;
+    margin-bottom: clamp(16px, 2.5vw, 24px);
+  }
+  #uc-headline {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: clamp(32px, 6vw, 78px);
+    line-height: 0.95;
+    letter-spacing: -0.03em;
+    color: var(--fog);
+    text-align: center;
+    text-wrap: balance;
+    margin-bottom: clamp(18px, 3vw, 28px);
+  }
+  #uc-sub {
+    font-size: clamp(13px, 1.4vw, 16px);
+    letter-spacing: 0.04em;
+    color: rgba(245,244,240,0.32);
+    font-weight: 300;
+    text-align: center;
+  }
+
+  @keyframes fadeUp {
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── PARALLAX LAYER ── */
+  #parallax-layer {
+    position: fixed; inset: 0; z-index: 1;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .float-glyph {
+    position: absolute;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: clamp(120px, 18vw, 220px);
+    color: rgba(255,153,0,0.022);
+    user-select: none;
+    pointer-events: none;
+    letter-spacing: -0.05em;
+    will-change: transform;
+  }
+  #g1 { top: -4%; left: -3%; }
+  #g2 { bottom: -8%; right: -2%; }
+
+  /* ── GLASS CARD (subtle ambient) ── */
+  #glass-ambient {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: clamp(320px, 55vw, 700px);
+    height: clamp(320px, 55vw, 700px);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,153,0,0.025) 0%, transparent 65%);
+    pointer-events: none;
+    z-index: 0;
+    animation: breathe 7s ease-in-out infinite;
+  }
+
+  /* ── MOBILE ── */
+  @media (max-width: 600px) {
+    #stage { padding: 24px 20px; }
+    h1 { font-size: clamp(32px, 9vw, 52px); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+<div id="noise"></div>
+<div id="parallax-layer">
+  <div class="float-glyph" id="g1">AWS</div>
+  <div class="float-glyph" id="g2">RBU</div>
+</div>
+<div id="glass-ambient"></div>
+
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+
+<div id="stage">
+
+  <header id="topbar">
+    <div id="eyebrow">AWS Student Builder Group</div>
+    <div id="status-pill"><span id="status-dot"></span>Under Construction</div>
+  </header>
+
+  <main id="centre">
+    <div id="lottie-wrap">
+      <script src="https://unpkg.com/@dotlottie/player-component@latest/dist/dotlottie-player.js"></script>
+      <dotlottie-player
+        src="https://lottie.host/2c2d1f71-9ec4-4e3f-8e05-d9aaf92b8234/RuMjAUXpJX.lottie"
+        background="transparent"
+        speed="0.7"
+        loop
+        autoplay>
+      </dotlottie-player>
+    </div>
+
+    <div id="heading-group">
+      <h1><span class="aws">AWS</span><br>Student<br>Builder Group</h1>
+      <div class="divider-line"></div>
+      <h2>Ramdeobaba University</h2>
+    </div>
+
+    <p id="desc">
+      A student-led technical community focused on cloud computing, innovation, practical learning, and building real-world AWS skills.
+    </p>
+  </main>
+
+  <footer id="bottom">
+    <div id="uc-label">Under Construction</div>
+    <h3 id="uc-headline">We're building<br>something exceptional.</h3>
+    <p id="uc-sub">Please check back soon.</p>
+  </footer>
+
+</div>
+
+<script>
+(function() {
+  // ── CURSOR ──
+  const cur = document.getElementById('cursor');
+  const ring = document.getElementById('cursor-ring');
+  let mx = window.innerWidth / 2, my = window.innerHeight / 2;
+  let rx = mx, ry = my;
+
+  document.addEventListener('mousemove', e => {
+    mx = e.clientX; my = e.clientY;
+    cur.style.left = mx + 'px'; cur.style.top = my + 'px';
+  });
+
+  function animRing() {
+    rx += (mx - rx) * 0.12;
+    ry += (my - ry) * 0.12;
+    ring.style.left = rx + 'px';
+    ring.style.top = ry + 'px';
+    requestAnimationFrame(animRing);
+  }
+  animRing();
+
+  // ── ANIMATED BG CANVAS ──
+  const canvas = document.getElementById('bg-canvas');
+  const ctx = canvas.getContext('2d');
+  let W, H;
+
+  function resize() {
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  // blobs
+  const blobs = [
+    { x: 0.18, y: 0.22, r: 0.42, dx: 0.00018, dy: 0.00012, col: [255,153,0] },
+    { x: 0.78, y: 0.68, r: 0.38, dx: -0.00015, dy: 0.00009, col: [80,40,200] },
+    { x: 0.55, y: 0.12, r: 0.32, dx: 0.00012, dy: -0.00008, col: [0,120,255] },
+    { x: 0.12, y: 0.82, r: 0.28, dx: 0.00009, dy: 0.00014, col: [255,80,40] },
+  ];
+
+  // particles
+  const PARTS = 55;
+  const parts = Array.from({length: PARTS}, () => ({
+    x: Math.random(),
+    y: Math.random(),
+    r: Math.random() * 1.1 + 0.3,
+    a: Math.random() * Math.PI * 2,
+    spd: (Math.random() * 0.00006 + 0.00003),
+    op: Math.random() * 0.18 + 0.04,
+  }));
+
+  let t = 0;
+
+  function drawBg() {
+    ctx.clearRect(0, 0, W, H);
+
+    // dark base
+    ctx.fillStyle = '#0a0a0f';
+    ctx.fillRect(0, 0, W, H);
+
+    // blobs
+    blobs.forEach(b => {
+      b.x += b.dx; b.y += b.dy;
+      if (b.x < 0 || b.x > 1) b.dx *= -1;
+      if (b.y < 0 || b.y > 1) b.dy *= -1;
+
+      const gx = b.x * W, gy = b.y * H, gr = b.r * Math.min(W, H);
+      const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr);
+      const [r, gv, bl] = b.col;
+      g.addColorStop(0, `rgba(${r},${gv},${bl},0.055)`);
+      g.addColorStop(1, `rgba(${r},${gv},${bl},0)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    });
+
+    // particles
+    parts.forEach(p => {
+      p.a += p.spd;
+      // gentle drift
+      const px = (p.x + Math.cos(p.a * 0.7) * 0.04) * W;
+      const py = (p.y + Math.sin(p.a) * 0.04) * H;
+      ctx.beginPath();
+      ctx.arc(px, py, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,153,0,${p.op * (0.6 + 0.4 * Math.sin(p.a * 1.3))})`;
+      ctx.fill();
+    });
+
+    t += 0.003;
+    requestAnimationFrame(drawBg);
+  }
+  drawBg();
+
+  // ── PARALLAX on mouse ──
+  const g1 = document.getElementById('g1');
+  const g2 = document.getElementById('g2');
+
+  document.addEventListener('mousemove', e => {
+    const cx = e.clientX / window.innerWidth - 0.5;
+    const cy = e.clientY / window.innerHeight - 0.5;
+    g1.style.transform = `translate(${cx * 28}px, ${cy * 18}px)`;
+    g2.style.transform = `translate(${-cx * 22}px, ${-cy * 14}px)`;
+  });
+
+  // ── CENTRE parallax (gentle) ──
+  const centre = document.getElementById('centre');
+  document.addEventListener('mousemove', e => {
+    const cx = (e.clientX / window.innerWidth - 0.5) * 8;
+    const cy = (e.clientY / window.innerHeight - 0.5) * 5;
+    centre.style.transform = `translate(${cx}px, ${cy}px)`;
+  });
+
+})();
+</script>
+</body>
+</html>
